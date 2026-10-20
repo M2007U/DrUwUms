@@ -42,7 +42,7 @@ const rec_m = POwO_docgetel("rec_m");
 const rec_coma = POwO_docgetel("rec_,");
 
 
-
+const field_selfConsole = POwO_docgetel("selfConsole")
 const field_met_text = POwO_docgetel("field_metronome_text")
 const field_met_playPause = POwO_docgetel("field_metronome_playPause")
 const field_met_deltaTime = POwO_docgetel("field_metronome_deltaTime") 
@@ -183,11 +183,12 @@ async function POwO_loadSounds()
             let temp_fullFileName = "audio/" + GLOBAL_pageName[i] + "/" + List_URL[i][j]
             let getSmallAudioBuffer = await POwO_loadFile( temp_fullFileName );
             emptyPage.push( getSmallAudioBuffer );
-            console.log("loaded sound : " + temp_fullFileName)
+            field_selfConsole.textContent = "loaded : sound pack (" + i + "/" + List_URL.length + ") : " + GLOBAL_pageName[i] + " , sample (" + j + "/" + List_URL[i].length + ") : " + temp_fullFileName
         }
         List_AudioBuffers.push( emptyPage )
     }
     console.log("loading sound done OwO")
+    field_selfConsole.textContent = ""
 }
 
 POwO_loadSounds() //will run on START
@@ -377,7 +378,7 @@ function POwO_metronome_playPause()
 
                     for(let i = 0 ; i < List_Recs.length ; i++)
                     {
-                        List_Recs[i].style.opacity = GLOBAL_colorOFF //turn off the LED
+                        List_Recs[i].style.opacity = GLOBAL_colorOFF //turn off all LED
                     }
 
                     for(let i = 1 ; i < Temp_CurrentTimeStamp.length ; i++)//in a timeStamp, the first element is the timePosition, for every sound, play that sound
