@@ -210,12 +210,15 @@ function POwO_playSound(InSoundIndex)
 
 function POwO_KeyDown_PlaySound(InComingKey)
 {
+    let IsThisOne = false;
+
     for(var i = 0 ; i < List_Keys.length ; i++)
     {
         if (InComingKey === List_Keys[i])
         {
             POwO_playSound(i);
             List_Recs[i].style.opacity = GLOBAL_colorON
+            IsThisOne = true;
 
             if (field_visual_circles_show.checked)
             {
@@ -251,6 +254,8 @@ function POwO_KeyDown_PlaySound(InComingKey)
             }
         }
     }
+
+    return IsThisOne;
 }
 
 function POwO_KeyUp(InComingKey)
@@ -262,6 +267,21 @@ function POwO_KeyUp(InComingKey)
             List_Recs[i].style.opacity = GLOBAL_colorOFF
         }
     }
+}
+
+function POwO_KeyDown_ChangePage(InComingKey)
+{
+    let IsThisOne = true;
+
+    switch (InComingKey)
+    {
+        case "Z" : GLOBAL_pageIndex = 0 ; field_met_page.innerText = " 0 - FL Basic" ; break ;
+        case "X" : GLOBAL_pageIndex = 1 ; field_met_page.innerText = " 1 - Kontakt Package" ; break ;
+        case "C" : GLOBAL_pageIndex = 2 ; field_met_page.innerText = " 2 - Estairlevakastor" ; break ;
+        default : console.log("page string not recognized : " + InComingKey) ; IsThisOne = false ; break ;
+    }
+
+    return IsThisOne;
 }
 
 function POwO_metronome_config() //setup and tidy up and generate or update the Rhythm Array
@@ -298,11 +318,20 @@ function POwO_metronome_config() //setup and tidy up and generate or update the 
             GLOBAL_met_rhythm_array[i][0] = Number(GLOBAL_met_rhythm_array[i][0]) //make sure the given time stamp (element 0) is a number, not a string
         }
 
-        //at this point rhythm_array might not be in order
+        //at this point rhythm_array might not be in order, sort it based on the time_Position (element 0)
         GLOBAL_met_rhythm_array.sort((a,b)=>{return a[0]-b[0]})
         console.log("raw rhythym array : " + JSON.stringify(GLOBAL_met_rhythm_array))
 
-        //maybe rhythm_array has multiple lines with the same time_Position, we can combine them into a single time_stamp 
+        //maybe rhythm_array has multiple lines with the same time_Position, we can combine them into a single time_stamp
+        /*
+        for now the rythm_array may look like this :
+        [
+            [0,"z","x","c","v"],
+            [1,"a","s","d","f"],
+            [2,"q","w","e","r"],
+            [3,"1","2","3","4"]
+        ]
+        */
         let temp_Index = 0
         while(temp_Index < GLOBAL_met_rhythm_array.length - 1)
         {
@@ -314,14 +343,14 @@ function POwO_metronome_config() //setup and tidy up and generate or update the 
             {
                 //attempt combine
                 console.log("repeat time stamp : start")
-                for(let j = 1 ; j < GLOBAL_met_rhythm_array[temp_Index+1].length ; j++)
+                for(let j = 1 ; j < GLOBAL_met_rhythm_array[temp_Index+1].length ; j++) //start from 1 to n-1, because elemtn 0 is time stamp
                 {
                     GLOBAL_met_rhythm_array[temp_Index].push( GLOBAL_met_rhythm_array[temp_Index+1][j] )
                 }
                 GLOBAL_met_rhythm_array.splice(temp_Index + 1,1)
                 console.log("repeat time stamp : end")
-            }
-            temp_Index ++
+            } //until the next item has a different time stamp
+            temp_Index ++ //next one
         }
 
         //now the array should be ready
@@ -366,13 +395,37 @@ function POwO_metronome_playPause()
                 //timeStamp = [ timePosition , channelName , channelName , ... ]
                 //and the array is sorted based on timePosition
                 
-                let Temp_CurrentTrialIndex = 0; //rewind the timeline to 0
-                while( GLOBAL_met_rhythm_array[Temp_CurrentTrialIndex][0] < GLOBAL_met_pos_cur && Temp_CurrentTrialIndex < GLOBAL_met_rhythm_array.length - 1 ) //while it is not pointing at the correct timestamp
+                // find the current time stamp to play
+                let temp_PinL = 0
+                let temp_PinR = GLOBAL_met_rhythm_array.length - 1
+                let Temp_CurrentTrialIndex = Math.floor((temp_PinL + temp_PinR) / 2)
+                let temp_FoundIt = false;
+                while(temp_FoundIt === false)
                 {
-                    Temp_CurrentTrialIndex++ //try the next timestamp
+                    if (GLOBAL_met_rhythm_array[Temp_CurrentTrialIndex][0] === GLOBAL_met_pos_cur)
+                    {
+                        temp_FoundIt = true;
+                    }
+                    else if (GLOBAL_met_rhythm_array[Temp_CurrentTrialIndex][0] < GLOBAL_met_pos_cur)
+                    {
+                        temp_PinL = Temp_CurrentTrialIndex + 1
+                        Temp_CurrentTrialIndex = Math.floor((temp_PinL + temp_PinR) / 2)
+                    }
+                    else if (GLOBAL_met_rhythm_array[Temp_CurrentTrialIndex][0] > GLOBAL_met_pos_cur)
+                    {
+                        temp_PinR = Temp_CurrentTrialIndex - 1
+                        Temp_CurrentTrialIndex = Math.floor((temp_PinL + temp_PinR) / 2)
+                    }
+
+                    if (temp_PinL > temp_PinR)
+                    {
+                        temp_FoundIt = true;
+                        Temp_CurrentTrialIndex = -1 //not found
+                    }
                 }
+
                 //at this point, we should be pointing at the possible playable timestamp
-                if (GLOBAL_met_rhythm_array[Temp_CurrentTrialIndex][0] === GLOBAL_met_pos_cur)//yes, this is the time stamp
+                if (Temp_CurrentTrialIndex > -1)//yes, the trial pointer is pointing at a valid time stamp
                 {
                     let Temp_CurrentTimeStamp = GLOBAL_met_rhythm_array[Temp_CurrentTrialIndex]
 
@@ -383,7 +436,15 @@ function POwO_metronome_playPause()
 
                     for(let i = 1 ; i < Temp_CurrentTimeStamp.length ; i++)//in a timeStamp, the first element is the timePosition, for every sound, play that sound
                     {
-                        POwO_KeyDown_PlaySound( Temp_CurrentTimeStamp[i] ) //turn on the LED if needed
+                        if (POwO_KeyDown_PlaySound( Temp_CurrentTimeStamp[i] ) /*turn on the LED if needed*/)
+                        {
+                            //nice
+                        }
+                        else if (POwO_KeyDown_ChangePage( Temp_CurrentTimeStamp[i] ))
+                        {
+                            //nice
+                        }
+                        
                     }
                 }
 
@@ -493,12 +554,17 @@ function POwO_visual_config_MainColor()
 }
 
 document.addEventListener('keydown', (event) => {
-    switch (event.key)
+    if ( POwO_KeyDown_ChangePage(event.key) )
     {
-        case "9" : GLOBAL_pageIndex = 0 ; field_met_page.innerText = " 0 - FL Basic" ; break ;
-        case "o" : GLOBAL_pageIndex = 1 ; field_met_page.innerText = " 1 - Kontakt Package" ; break ;
-        case "l" : GLOBAL_pageIndex = 2 ; field_met_page.innerText = " 2 - Estairlevakastor" ; break ;
-        default : POwO_KeyDown_PlaySound(event.key) ; break ;
+        //yup, it is instrument change
+    }
+    else if (POwO_KeyDown_PlaySound(event.key))
+    {
+        //yup, it is a sound play
+    }
+    else
+    {
+        //ignore
     }
 });
 
